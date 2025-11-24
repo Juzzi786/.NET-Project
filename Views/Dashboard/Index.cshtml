@@ -1,0 +1,360 @@
+﻿@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="container">
+    <div class="dashboard-header">
+        <div>
+            <h1 class="mb-2">Dashboard</h1>
+            <h4 class="mb-4">Financial Summary</h4>
+        </div>
+
+        <!-- Month/Year Selector -->
+        <div class="month-selector">
+            <form method="get" asp-action="Index" class="month-form">
+                <div class="form-row">
+                    <select name="month" class="form-select month-select">
+                        @for (int i = 1; i <= 12; i++)
+                        {
+                            <option value="@i" selected="@(i == ViewBag.SelectedMonth)">
+                                @(new DateTime(2000, i, 1).ToString("MMMM"))
+                            </option>
+                        }
+                    </select>
+                    <select name="year" class="form-select year-select">
+                        @for (int y = DateTime.Now.Year; y >= DateTime.Now.Year - 5; y--)
+                        {
+                            <option value="@y" selected="@(y == ViewBag.SelectedYear)">@y</option>
+                        }
+                    </select>
+                    <button type="submit" class="btn-filter">View</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="selected-period">
+        <span>Showing data for: <strong>@ViewBag.MonthName</strong></span>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card dashboard-card text-white bg-success mb-3">
+                <div class="card-header fs-5">Total Income</div>
+                <div class="card-body">
+                    <h3 class="card-title">@ViewBag.TotalIncome</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card dashboard-card text-white bg-danger mb-3">
+                <div class="card-header fs-5">Total Expense</div>
+                <div class="card-body">
+                    <h3 class="card-title">@ViewBag.TotalExpense</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card dashboard-card text-white bg-info mb-3">
+                <div class="card-header fs-5">Current Balance</div>
+                <div class="card-body">
+                    <h3 class="card-title">@ViewBag.Balance</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Section (Visible on screen only) -->
+    <div class="row mt-4 no-print">
+        <div class="col-md-6">
+            <div class="card chart-card">
+                <div class="card-header">
+                    <h5>Expense by Category</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card chart-card">
+                <div class="card-header">
+                    <h5>Income vs Expense</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="incomeExpenseChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Report Generation Section -->
+    <div class="row mt-5 no-print">
+        <div class="col-12">
+            <div class="card report-card">
+                <div class="card-body">
+                    <div class="report-header">
+                        <div>
+                            <h3 class="report-title">Generate Financial Report</h3>
+                            <p class="report-subtitle">Create a detailed report with all transactions and analysis</p>
+                        </div>
+                        <button onclick="window.print()" class="btn-report">
+                            <span class="report-icon">📄</span>
+                            Generate Report
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Print-only Report Template -->
+<div class="print-only">
+    <div class="report-container">
+        <!-- Letterhead -->
+        <div class="report-letterhead">
+            <h1>Personal Expense Tracker</h1>
+            <h2>Financial Report</h2>
+            <p class="report-date">Period: @ViewBag.MonthName</p>
+            <p class="report-date">Generated on: @DateTime.Now.ToString("MMMM dd, yyyy hh:mm tt")</p>
+        </div>
+
+        <!-- Summary Section -->
+        <div class="report-summary">
+            <h3>Monthly Summary</h3>
+            <table class="report-summary-table">
+                <tr>
+                    <td class="summary-label">Total Income:</td>
+                    <td class="summary-value income-value">@ViewBag.TotalIncome</td>
+                </tr>
+                <tr>
+                    <td class="summary-label">Total Expense:</td>
+                    <td class="summary-value expense-value">@ViewBag.TotalExpense</td>
+                </tr>
+                <tr class="summary-total">
+                    <td class="summary-label"><strong>Current Balance:</strong></td>
+                    <td class="summary-value"><strong>@ViewBag.Balance</strong></td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- Category Breakdown -->
+        @if (ViewBag.CategoryBreakdown != null && ViewBag.CategoryBreakdown.Count > 0)
+        {
+            <div class="report-section">
+                <h3>Expense by Category</h3>
+                <table class="report-table">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Amount</th>
+                            <th>Percentage</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{
+                            var culture = new System.Globalization.CultureInfo("en-IN");
+                            decimal totalExpense = 0;
+                            foreach (var cat in ViewBag.CategoryBreakdown)
+                            {
+                                totalExpense += cat.TotalAmount;
+                            }
+                        }
+                        @foreach (var category in ViewBag.CategoryBreakdown)
+                        {
+                            decimal percentage = totalExpense > 0 ? (category.TotalAmount / totalExpense) * 100 : 0;
+                            <tr>
+                                <td>@category.CategoryName</td>
+                                <td>@category.TotalAmount.ToString("C", culture)</td>
+                                <td>@percentage.ToString("F1")%</td>
+                            </tr>
+                        }
+                </table>
+            </div>
+        }
+
+        <!-- Income Transactions -->
+        @if (ViewBag.IncomeTransactions != null && ViewBag.IncomeTransactions.Count > 0)
+        {
+            <div class="report-section">
+                <h3>Income Transactions</h3>
+                <table class="report-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Description</th>
+                            <th>Category</th>
+                            <th>Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{
+                            var culture = new System.Globalization.CultureInfo("en-IN");
+                        }
+                        @foreach (var transaction in ViewBag.IncomeTransactions)
+                        {
+                            <tr>
+                                <td>@transaction.Date.ToString("dd MMM yyyy")</td>
+                                <td>@transaction.Description</td>
+                                <td>@transaction.Category?.Name</td>
+                                <td class="income-value">@transaction.Amount.ToString("C", culture)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="report-section">
+                <h3>Income Transactions</h3>
+                <p class="no-data">No income transactions for this period.</p>
+            </div>
+        }
+
+        <!-- Expense Transactions -->
+        @if (ViewBag.ExpenseTransactions != null && ViewBag.ExpenseTransactions.Count > 0)
+        {
+            <div class="report-section">
+                <h3>Expense Transactions</h3>
+                <table class="report-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Description</th>
+                            <th>Category</th>
+                            <th>Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{
+                            var culture = new System.Globalization.CultureInfo("en-IN");
+                        }
+                        @foreach (var transaction in ViewBag.ExpenseTransactions)
+                        {
+                            <tr>
+                                <td>@transaction.Date.ToString("dd MMM yyyy")</td>
+                                <td>@transaction.Description</td>
+                                <td>@transaction.Category?.Name</td>
+                                <td class="expense-value">@transaction.Amount.ToString("C", culture)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="report-section">
+                <h3>Expense Transactions</h3>
+                <p class="no-data">No expense transactions for this period.</p>
+            </div>
+        }
+
+        <!-- Report Footer -->
+        <div class="report-footer">
+            <p>This is an automated report generated by Personal Expense Tracker</p>
+            <p>© @DateTime.Now.Year Personal Expense Tracker - All Rights Reserved</p>
+        </div>
+    </div>
+</div>
+
+<!-- Chart.js Library -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    // Category Pie Chart
+    const categoryCtx = document.getElementById('categoryChart');
+    if (categoryCtx) {
+        const categoryLabels = [@Html.Raw(ViewBag.CategoryLabels ?? "")];
+        const categoryData = [@Html.Raw(ViewBag.CategoryValues ?? "0")];
+
+        new Chart(categoryCtx, {
+            type: 'doughnut',
+            data: {
+                labels: categoryLabels,
+                datasets: [{
+                    data: categoryData,
+                    backgroundColor: [
+                        '#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6',
+                        '#1abc9c', '#34495e', '#e67e22', '#95a5a6', '#d35400'
+                    ],
+                    borderWidth: 2,
+                    borderColor: '#fff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            padding: 15,
+                            font: { size: 12 }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.label || '';
+                                let value = context.parsed;
+                                return label + ': ₹' + value.toFixed(2);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Income vs Expense Bar Chart
+    const incomeExpenseCtx = document.getElementById('incomeExpenseChart');
+    if (incomeExpenseCtx) {
+        // Parse amounts from strings like "₹1,234.00"
+        const totalIncome = parseFloat('@ViewBag.TotalIncome'.replace(/[₹,]/g, '')) || 0;
+        const totalExpense = parseFloat('@ViewBag.TotalExpense'.replace(/[₹,]/g, '')) || 0;
+
+        new Chart(incomeExpenseCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Income', 'Expense'],
+                datasets: [{
+                    label: 'Amount (₹)',
+                    data: [totalIncome, totalExpense],
+                    backgroundColor: ['#27ae60', '#e74c3c'],
+                    borderWidth: 0,
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return 'Amount: ₹' + context.parsed.y.toFixed(2);
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return '₹' + value;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+</script>
